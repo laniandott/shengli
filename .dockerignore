@@ -1,0 +1,6 @@
+.git
+.gitignore
+README.md
+benchmark.mjs
+Dockerfile
+docker-compose.yml
