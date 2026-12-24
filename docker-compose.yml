@@ -1,0 +1,7 @@
+services:
+  shengli:
+    build: .
+    container_name: shengli
+    ports:
+      - "8088:80"
+    restart: unless-stopped
