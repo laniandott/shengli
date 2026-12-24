@@ -601,6 +601,40 @@
     showToast('已清空全部记录');
   });
 
+  // ---------------- PWA Service Worker 与安装提示 ----------------
+  let deferredInstallPrompt = null;
+  const btnInstall = el('btnInstall');
+
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.protocol === 'http:')) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+  }
+
+  window.addEventListener('beforeinstallprompt', (ev) => {
+    ev.preventDefault();
+    deferredInstallPrompt = ev;
+    if (btnInstall) btnInstall.hidden = false;
+  });
+
+  if (btnInstall) {
+    btnInstall.addEventListener('click', async () => {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      const { outcome } = await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      btnInstall.hidden = true;
+      if (outcome === 'accepted') {
+        showToast('已安装「晴周期」到桌面');
+      }
+    });
+  }
+
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    if (btnInstall) btnInstall.hidden = true;
+  });
+
   // 初始渲染
   render();
 })();
