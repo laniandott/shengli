@@ -33,7 +33,7 @@ body {
 .app-shell {
   max-width: 1120px;
   margin: 0 auto;
-  padding: 20px 18px 48px;
+  padding: max(20px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(48px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
 }
 
 .topbar {
@@ -762,7 +762,7 @@ body {
   transform: translateX(-50%) translateY(0);
 }
 
-/* 响应式 */
+/* 响应式与手机端精修 */
 @media (max-width: 860px) {
   .hero-card {
     grid-template-columns: 1fr;
@@ -775,5 +775,62 @@ body {
   }
   .backtest-grid {
     grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .app-shell {
+    padding: max(14px, env(safe-area-inset-top)) 12px max(34px, env(safe-area-inset-bottom));
+  }
+  .topbar {
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .topbar-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .topbar-actions .btn {
+    padding: 7px 11px;
+    font-size: 12.5px;
+  }
+  .hero-card {
+    padding: 18px 16px;
+    gap: 16px;
+    border-radius: 18px;
+  }
+  .hero-cta .btn {
+    flex: 1 1 0;
+    padding: 11px 12px;
+  }
+  .panel {
+    padding: 15px 14px;
+    border-radius: 16px;
+  }
+  .metric-card {
+    padding: 12px 13px;
+  }
+  .metric-value {
+    font-size: 20px;
+  }
+  .cal-grid {
+    gap: 4px;
+  }
+  .cal-day {
+    font-size: 12.5px;
+    border-radius: 9px;
+  }
+  .forecast-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+  .weight-bar-row {
+    grid-template-columns: 98px 1fr 36px;
+    font-size: 12px;
+  }
+  /* 防止 iOS Safari 聚焦输入框时自动放大页面 */
+  .field input {
+    font-size: 16px;
   }
 }
