@@ -1,30 +1,166 @@
 (function () {
   'use strict';
 
-  const STORAGE_KEY = 'qingzhouqi_entries_v1';
+  const LEGACY_STORAGE_KEY = 'qingzhouqi_entries_v1';
+  const TOKEN_KEY = 'qingzhouqi_auth_token_v1';
   const E = window.CycleEngine;
 
-  let entries = loadEntries();
+  let entries = [];
   let viewYear = new Date().getFullYear();
   let viewMonth = new Date().getMonth(); // 0-indexed
   let currentAnalysis = null;
+  let authToken = localStorage.getItem(TOKEN_KEY) || '';
+  let isSyncing = false;
 
   // ---------------- DOM 引用 ----------------
   const el = (id) => document.getElementById(id);
 
-  function loadEntries() {
+  function setSyncBadge(state, text) {
+    const badge = el('syncStatus');
+    if (!badge) return;
+    badge.className = 'sync-badge' + (state ? ' ' + state : '');
+    badge.textContent = text;
+  }
+
+  function loadLegacyLocalEntries() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = localStorage.getItem(LEGACY_STORAGE_KEY);
       if (!raw) return [];
       const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed : [];
+      return Array.isArray(parsed) ? parsed.filter((x) => x && x.startDate) : [];
     } catch {
       return [];
     }
   }
 
-  function saveEntries() {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+  async function apiFetch(url, options = {}) {
+    const headers = Object.assign({ 'Content-Type': 'application/json' }, options.headers || {});
+    if (authToken) {
+      headers.Authorization = `Bearer ${authToken}`;
+    }
+    const resp = await fetch(url, Object.assign({}, options, { headers, cache: 'no-store' }));
+    if (resp.status === 401) {
+      authToken = '';
+      localStorage.removeItem(TOKEN_KEY);
+      openAuthModal();
+      throw new Error('AUTH_REQUIRED');
+    }
+    if (!resp.ok) {
+      let msg = `请求失败 (${resp.status})`;
+      try {
+        const errData = await resp.json();
+        if (errData && errData.error) msg = errData.error;
+      } catch {}
+      throw new Error(msg);
+    }
+    return resp.json();
+  }
+
+  function openAuthModal() {
+    const m = el('authModal');
+    if (!m || m.open) return;
+    el('authError').style.display = 'none';
+    el('fieldPassword').value = '';
+    m.showModal();
+  }
+
+  async function syncFromServer(showTip = false) {
+    if (isSyncing) return;
+    isSyncing = true;
+    setSyncBadge('', '同步中…');
+    try {
+      const data = await apiFetch('/api/entries');
+      entries = Array.isArray(data.entries) ? data.entries : [];
+
+      // 若服务器为空但浏览器里有升级前残留的旧数据，提示一键迁移
+      const legacy = loadLegacyLocalEntries();
+      if (entries.length === 0 && legacy.length > 0 && !sessionStorage.getItem('qingzhouqi_migrated_ask')) {
+        sessionStorage.setItem('qingzhouqi_migrated_ask', '1');
+        if (confirm(`检测到当前浏览器里有升级前的 ${legacy.length} 条记录，是否立即上传到服务器实现多端同步？`)) {
+          const migrated = await apiFetch('/api/entries', {
+            method: 'PUT',
+            body: JSON.stringify({ entries: legacy })
+          });
+          entries = migrated.entries || legacy;
+          localStorage.removeItem(LEGACY_STORAGE_KEY);
+          showToast(`已将 ${entries.length} 条旧记录迁移到服务器`);
+        }
+      }
+
+      setSyncBadge('ok', '已同步');
+      render();
+      if (showTip) showToast('已从服务器同步最新数据');
+    } catch (err) {
+      if (err.message === 'AUTH_REQUIRED') {
+        setSyncBadge('err', '待验证口令');
+      } else {
+        setSyncBadge('err', '未连接服务器');
+        if (showTip) showToast('无法连接服务器，请检查网络或 Docker 状态');
+      }
+      render();
+    } finally {
+      isSyncing = false;
+    }
+  }
+
+  async function upsertEntryOnServer(payload, successMsg) {
+    setSyncBadge('', '保存中…');
+    try {
+      const data = await apiFetch('/api/entries', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+      entries = data.entries || entries;
+      setSyncBadge('ok', '已同步');
+      render();
+      if (successMsg) showToast(successMsg);
+      return true;
+    } catch (err) {
+      if (err.message !== 'AUTH_REQUIRED') {
+        setSyncBadge('err', '保存失败');
+        showToast(err.message || '保存失败，请重试');
+      }
+      return false;
+    }
+  }
+
+  async function replaceEntriesOnServer(nextEntries, successMsg) {
+    setSyncBadge('', '保存中…');
+    try {
+      const data = await apiFetch('/api/entries', {
+        method: 'PUT',
+        body: JSON.stringify({ entries: nextEntries })
+      });
+      entries = data.entries || [];
+      setSyncBadge('ok', '已同步');
+      render();
+      if (successMsg) showToast(successMsg);
+      return true;
+    } catch (err) {
+      if (err.message !== 'AUTH_REQUIRED') {
+        setSyncBadge('err', '保存失败');
+        showToast(err.message || '保存失败，请重试');
+      }
+      return false;
+    }
+  }
+
+  async function deleteEntryOnServer(dateStr) {
+    setSyncBadge('', '删除中…');
+    try {
+      const data = await apiFetch(`/api/entries/${encodeURIComponent(dateStr)}`, {
+        method: 'DELETE'
+      });
+      entries = data.entries || [];
+      setSyncBadge('ok', '已同步');
+      render();
+      showToast(`已从服务器删除 ${dateStr} 的记录`);
+    } catch (err) {
+      if (err.message !== 'AUTH_REQUIRED') {
+        setSyncBadge('err', '删除失败');
+        showToast(err.message || '删除失败，请重试');
+      }
+    }
   }
 
   function showToast(msg) {
@@ -63,7 +199,7 @@
     if (!res.hasData) {
       pill.textContent = '准备开始记录';
       main.textContent = '记下第一次开始日期';
-      desc.textContent = '基于分层贝叶斯先验、SkipTrack 漏记检测与 Huber 鲁棒卡尔曼滤波，数据仅保存在你的浏览器本地。';
+      desc.textContent = '基于分层贝叶斯先验、SkipTrack 漏记检测与 Huber 鲁棒卡尔曼滤波，数据持久化保存在服务器，多设备自动同步。';
       el('win50Text').textContent = '—';
       el('win80Text').textContent = '—';
       el('ovulationText').textContent = '—';
@@ -415,11 +551,7 @@
     });
     tbody.querySelectorAll('[data-del]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const date = btn.dataset.del;
-        entries = entries.filter((e) => e.startDate !== date);
-        saveEntries();
-        render();
-        showToast(`已删除 ${date} 的记录`);
+        deleteEntryOnServer(btn.dataset.del);
       });
     });
   }
@@ -467,10 +599,10 @@
       openModalForEdit(today);
       return;
     }
-    entries.push({ id: today, startDate: today, endDate: null, note: '' });
-    saveEntries();
-    render();
-    showToast(`已标记今日（${fmtShort(today)}）进入生理期`);
+    upsertEntryOnServer(
+      { startDate: today, endDate: null, note: '' },
+      `已标记今日（${fmtShort(today)}）并同步到服务器`
+    );
   });
 
   el('btnOpenAdd').addEventListener('click', () => openModalForDate(E.todayStr()));
@@ -478,7 +610,7 @@
   el('modalClose').addEventListener('click', () => modal.close());
   el('modalCancel').addEventListener('click', () => modal.close());
 
-  el('entryForm').addEventListener('submit', (ev) => {
+  el('entryForm').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const editingId = el('editingId').value;
     const startDate = el('fieldStart').value;
@@ -491,15 +623,11 @@
       return;
     }
 
-    if (editingId) {
-      entries = entries.filter((e) => e.startDate !== editingId);
-    }
-    entries = entries.filter((e) => e.startDate !== startDate);
-    entries.push({ id: startDate, startDate, endDate, note });
-    saveEntries();
-    modal.close();
-    render();
-    showToast(editingId ? '记录已更新' : '新记录已保存，预测已更新');
+    const ok = await upsertEntryOnServer(
+      { originalStartDate: editingId || undefined, startDate, endDate, note },
+      editingId ? '记录已更新并同步到服务器' : '新记录已保存到服务器，预测已更新'
+    );
+    if (ok) modal.close();
   });
 
   // 日历切换
@@ -545,10 +673,8 @@
         note: notes[i]
       });
     }
-    entries = demo.reverse();
-    saveEntries();
-    render();
-    showToast('已载入示例数据（含 1 次漏记和 1 次压力推迟）');
+    const nextDemo = demo.reverse();
+    replaceEntriesOnServer(nextDemo, '已写入示例数据并同步到服务器（含 1 次漏记和 1 次压力推迟）');
   });
 
   // 导出备份
@@ -579,10 +705,8 @@
         const data = JSON.parse(String(reader.result));
         const list = Array.isArray(data) ? data : data.entries;
         if (!Array.isArray(list)) throw new Error('格式无效');
-        entries = list.filter((x) => x && x.startDate);
-        saveEntries();
-        render();
-        showToast(`已导入 ${entries.length} 条记录`);
+        const valid = list.filter((x) => x && x.startDate);
+        replaceEntriesOnServer(valid, `已导入并同步 ${valid.length} 条记录到服务器`);
       } catch {
         showToast('备份文件格式无法识别');
       }
@@ -594,11 +718,54 @@
   // 清空
   el('btnClear').addEventListener('click', () => {
     if (!entries.length) return;
-    if (!confirm('确定清空所有本地生理期记录吗？（建议先导出备份）')) return;
-    entries = [];
-    saveEntries();
-    render();
-    showToast('已清空全部记录');
+    if (!confirm('确定清空服务器上的所有生理期记录吗？所有设备都会同步清空（建议先导出备份）')) return;
+    replaceEntriesOnServer([], '已清空服务器上的全部记录');
+  });
+
+  // 手动点击同步状态徽章刷新
+  const syncBadge = el('syncStatus');
+  if (syncBadge) {
+    syncBadge.addEventListener('click', () => syncFromServer(true));
+  }
+
+  // 口令登录表单
+  const authForm = el('authForm');
+  if (authForm) {
+    authForm.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const pwd = el('fieldPassword').value;
+      const errEl = el('authError');
+      errEl.style.display = 'none';
+      try {
+        const resp = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password: pwd })
+        });
+        const data = await resp.json();
+        if (!resp.ok) {
+          errEl.textContent = data.error || '口令不正确';
+          errEl.style.display = 'block';
+          return;
+        }
+        if (data.token) {
+          authToken = data.token;
+          localStorage.setItem(TOKEN_KEY, authToken);
+        }
+        el('authModal').close();
+        syncFromServer(true);
+      } catch {
+        errEl.textContent = '无法连接服务器，请稍后再试';
+        errEl.style.display = 'block';
+      }
+    });
+  }
+
+  // 页面从后台切回前台时自动拉取最新数据（多端实时同步）
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      syncFromServer(false);
+    }
   });
 
   // ---------------- PWA Service Worker 与安装提示 ----------------
@@ -635,6 +802,7 @@
     if (btnInstall) btnInstall.hidden = true;
   });
 
-  // 初始渲染
+  // 初始渲染并从服务器拉取最新数据
   render();
+  syncFromServer(false);
 })();
