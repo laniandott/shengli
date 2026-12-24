@@ -1,0 +1,26 @@
+{
+  "name": "晴周期 · 智能生理期预测",
+  "short_name": "晴周期",
+  "description": "基于分层贝叶斯、SkipTrack 漏记检测与鲁棒卡尔曼滤波的本地离线生理期预测应用",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#faf6f2",
+  "theme_color": "#cf5e6d",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
