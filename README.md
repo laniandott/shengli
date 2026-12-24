@@ -26,6 +26,15 @@ git pull
 docker compose up -d --build
 ```
 
+### 手机端 PWA 安装
+
+已完整支持 PWA（离线缓存、独立全屏窗口、桌面图标、刘海屏安全区适配）：
+
+- **Android / Chrome / Edge**：用 **HTTPS**（或 `localhost`）打开页面后，点击顶部「安装应用」或浏览器菜单「添加到主屏幕 / 安装应用」。
+- **iOS Safari**：打开页面 → 点底部分享按钮 →「添加到主屏幕」。
+
+> 注：浏览器要求 Service Worker / 自动安装弹窗在 **HTTPS**（如通过 Nginx/Caddy/Cloudflare 反向代理加证书）或 `localhost` 下才启用；纯内网 `http://IP:8088` 仍可正常访问和自适应手机排版。
+
 ## 运行算法回测（可选）
 
 ```bash
