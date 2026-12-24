@@ -1,12 +1,14 @@
 # 晴周期（shengli）
 
-基于 **HBG-CycleEngine** 的纯本地离线生理期预测 Web 应用。所有生理期记录仅保存在浏览器本地 `localStorage` 中，不上传任何服务器。
+基于 **HBG-CycleEngine** 的智能生理期预测 Web / PWA 应用。后端采用零依赖 Node.js 服务，数据**持久化保存在服务器挂载卷 `./data/entries.json`** 中（自动原子写入 + `.bak` 备份），手机、平板、电脑打开同一地址即可看到同一份最新数据。
 
-## 算法简介
+## 核心特性
 
-- **SkipTrack（2025, Apple Women's Health Study）**：贝叶斯漏记检测，自动识别并拆分忘记打卡造成的超长间隔。
-- **Li et al.（2022, Columbia / Clue）**：广义泊松生成式周期建模（带欠离散精准校准）与推迟时的在线条件概率更新。
-- **分层贝叶斯收缩 + Huber 鲁棒卡尔曼滤波 + 自适应集成**：兼顾冷启动稳定性、抗偶发压力异常值、捕捉周期缓慢漂移。
+- **服务器长效持久化 + 多端同步**：所有增删改查实时保存到服务器，切换回页面时自动同步最新数据。
+- **可选口令隐私保护**：在 `docker-compose.yml` 中配置 `ACCESS_PASSWORD` 即可开启访问口令登录。
+- **旧数据无痛迁移**：升级前曾在浏览器 `localStorage` 记录过数据的设备，首次打开会自动提示一键上传到服务器。
+- **PWA 手机端支持**：支持添加到手机主屏幕、独立窗口、刘海屏安全区适配。
+- **HBG-CycleEngine 混合预测算法**：融合 **SkipTrack (2025)** 贝叶斯漏记检测、**Li et al. (2022)** 广义泊松生成式模型（带欠离散校准与推迟在线条件更新）、分层贝叶斯收缩与 Huber 鲁棒卡尔曼滤波。
 
 ## Debian + Docker 部署
 
@@ -16,7 +18,10 @@ cd shengli
 docker compose up -d --build
 ```
 
-启动后访问：`http://<你的Debian服务器IP>:8088`（可在 `docker-compose.yml` 中修改端口映射）。
+启动后访问：`http://<你的Debian服务器IP>:8088`（端口可在 `docker-compose.yml` 中修改）。
+
+- **数据位置**：宿主机 `./data/entries.json`（备份为 `./data/entries.bak.json`），重建或升级容器都不会丢失。
+- **开启口令保护（推荐公网部署时启用）**：编辑 `docker-compose.yml`，取消 `ACCESS_PASSWORD` 注释并填入密码，然后执行 `docker compose up -d`。
 
 ### 更新代码
 
@@ -25,15 +30,6 @@ cd shengli
 git pull
 docker compose up -d --build
 ```
-
-### 手机端 PWA 安装
-
-已完整支持 PWA（离线缓存、独立全屏窗口、桌面图标、刘海屏安全区适配）：
-
-- **Android / Chrome / Edge**：用 **HTTPS**（或 `localhost`）打开页面后，点击顶部「安装应用」或浏览器菜单「添加到主屏幕 / 安装应用」。
-- **iOS Safari**：打开页面 → 点底部分享按钮 →「添加到主屏幕」。
-
-> 注：浏览器要求 Service Worker / 自动安装弹窗在 **HTTPS**（如通过 Nginx/Caddy/Cloudflare 反向代理加证书）或 `localhost` 下才启用；纯内网 `http://IP:8088` 仍可正常访问和自适应手机排版。
 
 ## 运行算法回测（可选）
 
