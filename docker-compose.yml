@@ -4,4 +4,12 @@ services:
     container_name: shengli
     ports:
       - "8088:80"
+    volumes:
+      # 持久化目录：重启/重建/升级容器都不会丢失服务器上的数据
+      - ./data:/data
+    environment:
+      - PORT=80
+      - DATA_DIR=/data
+      # 可选：取消下面注释并设置口令，防止他人打开页面看到你的数据
+      # - ACCESS_PASSWORD=your_secret_password
     restart: unless-stopped
