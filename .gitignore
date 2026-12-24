@@ -2,3 +2,4 @@
 Thumbs.db
 *.log
 period-backup-*.json
+data/
