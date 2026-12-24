@@ -89,6 +89,33 @@ body {
   flex-wrap: wrap;
 }
 
+.sync-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  color: var(--text-muted);
+  cursor: pointer;
+  user-select: none;
+  border: 1px solid var(--border);
+}
+
+.sync-badge.ok {
+  background: var(--sage-soft);
+  color: var(--sage);
+  border-color: #cbe2d9;
+}
+
+.sync-badge.err {
+  background: var(--amber-soft);
+  color: #9e621c;
+  border-color: #efd2ad;
+}
+
 .btn {
   border: 1px solid transparent;
   border-radius: 12px;
