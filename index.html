@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>晴周期 · 智能生理期预测</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true"></div>
+        <div>
+          <h1>晴周期</h1>
+          <p class="subtitle">HBG 分层贝叶斯 · 本地离线预测 · 隐私不上传</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="btnDemo" class="btn btn-ghost" title="载入一组示例数据以便体验">加载示例</button>
+        <button id="btnExport" class="btn btn-ghost">导出备份</button>
+        <label class="btn btn-ghost file-label">
+          导入备份
+          <input id="inputImport" type="file" accept="application/json" hidden />
+        </label>
+        <button id="btnClear" class="btn btn-ghost btn-danger-text">清空</button>
+      </div>
+    </header>
+
+    <main class="dashboard">
+      <!-- 主预测卡片 -->
+      <section class="hero-card" id="heroCard">
+        <div class="hero-left">
+          <div class="status-pill" id="statusPill">准备开始记录</div>
+          <div class="hero-main" id="heroMain">记下第一次开始日期</div>
+          <p class="hero-desc" id="heroDesc">
+            基于贝叶斯分层先验、SkipTrack 漏记检测与鲁棒卡尔曼状态空间滤波，数据仅保存在你的浏览器本地。
+          </p>
+          <div class="hero-cta">
+            <button id="btnMarkToday" class="btn btn-primary">今天进入生理期</button>
+            <button id="btnOpenAdd" class="btn btn-secondary">补记历史日期</button>
+          </div>
+        </div>
+        <div class="hero-right">
+          <div class="window-box">
+            <div class="window-item">
+              <span class="window-label">50% 核心窗口</span>
+              <span class="window-value" id="win50Text">—</span>
+            </div>
+            <div class="window-item">
+              <span class="window-label">80% 安全窗口</span>
+              <span class="window-value" id="win80Text">—</span>
+            </div>
+            <div class="window-item">
+              <span class="window-label">估算排卵日（仅参考）</span>
+              <span class="window-value" id="ovulationText">—</span>
+            </div>
+          </div>
+          <div class="prob-strip" id="probStrip">
+            <div class="prob-cell">
+              <span class="prob-num" id="prob1d">—</span>
+              <span class="prob-lbl">明日来潮</span>
+            </div>
+            <div class="prob-cell">
+              <span class="prob-num" id="prob3d">—</span>
+              <span class="prob-lbl">3 天内</span>
+            </div>
+            <div class="prob-cell">
+              <span class="prob-num" id="prob7d">—</span>
+              <span class="prob-lbl">7 天内</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 核心统计 -->
+      <section class="metrics-row">
+        <article class="metric-card">
+          <span class="metric-label">预测基准周期</span>
+          <strong class="metric-value" id="statAvgCycle">—</strong>
+          <span class="metric-sub" id="statCycleRange">含冷启动人群先验</span>
+        </article>
+        <article class="metric-card">
+          <span class="metric-label">规律性评分</span>
+          <strong class="metric-value" id="statRegularity">—</strong>
+          <span class="metric-sub" id="statRegularitySub">等待积累数据</span>
+        </article>
+        <article class="metric-card">
+          <span class="metric-label">平均经期长度</span>
+          <strong class="metric-value" id="statPeriodLen">—</strong>
+          <span class="metric-sub">可补填结束日期自动校准</span>
+        </article>
+        <article class="metric-card">
+          <span class="metric-label">自动漏记识别</span>
+          <strong class="metric-value" id="statSkipped">0</strong>
+          <span class="metric-sub" id="statEntriesCount">已记录 0 次</span>
+        </article>
+      </section>
+
+      <!-- 日历 + 未来预测 -->
+      <section class="grid-2">
+        <article class="panel">
+          <div class="panel-head">
+            <h2>生理期月历</h2>
+            <div class="cal-nav">
+              <button id="calPrev" class="icon-btn" aria-label="上个月">‹</button>
+              <span id="calTitle" class="cal-title">—</span>
+              <button id="calNext" class="icon-btn" aria-label="下个月">›</button>
+              <button id="calToday" class="btn btn-xs btn-ghost">本月</button>
+            </div>
+          </div>
+          <div class="cal-weekdays">
+            <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+          </div>
+          <div class="cal-grid" id="calGrid"></div>
+          <div class="cal-legend">
+            <span><i class="dot dot-actual"></i>已记录经期</span>
+            <span><i class="dot dot-pred"></i>预计生理期</span>
+            <span><i class="dot dot-win"></i>80% 预测窗口</span>
+            <span><i class="dot dot-ov"></i>易孕/排卵参考</span>
+          </div>
+          <p class="panel-hint">点击任意日期可快速标记该日开始生理期。</p>
+        </article>
+
+        <article class="panel">
+          <div class="panel-head">
+            <h2>未来 3 次预测与概率分布</h2>
+          </div>
+          <div class="forecast-list" id="forecastList">
+            <div class="empty-tip">记录至少 1 次开始日期后显示预测。</div>
+          </div>
+          <div class="chart-wrap">
+            <div class="chart-title">下次来潮概率分布（广义泊松 + 校准混合模型）</div>
+            <svg id="pmfChart" class="chart-svg" viewBox="0 0 480 185" role="img" aria-label="下次来潮概率分布图"></svg>
+          </div>
+        </article>
+      </section>
+
+      <!-- 历史周期趋势 + 算法透明与个人回测 -->
+      <section class="grid-2">
+        <article class="panel">
+          <div class="panel-head">
+            <h2>周期长度趋势</h2>
+            <span class="badge" id="trendBadge">平稳</span>
+          </div>
+          <div class="chart-wrap">
+            <svg id="historyChart" class="chart-svg" viewBox="0 0 480 200" role="img" aria-label="历史周期长度趋势图"></svg>
+          </div>
+          <p class="panel-hint">若某次间隔被识别为可能漏记（虚线空心点），算法会自动拆分降权，不污染预测。</p>
+        </article>
+
+        <article class="panel">
+          <div class="panel-head">
+            <h2>准确率回测与算法权重</h2>
+          </div>
+          <div class="backtest-grid" id="backtestGrid">
+            <div class="empty-tip">累计至少 3 个有效周期后，自动在你本人的历史数据上做前向滚动回测。</div>
+          </div>
+          <div class="weights-block" id="weightsBlock">
+            <div class="weights-title">自适应集成实时权重（按近期误差动态调整）</div>
+            <div class="weight-bar-row">
+              <span>贝叶斯分层均值</span>
+              <div class="bar-track"><div class="bar-fill bar-eb" id="barEB"></div></div>
+              <span id="wEB">—</span>
+            </div>
+            <div class="weight-bar-row">
+              <span>Huber 鲁棒卡尔曼</span>
+              <div class="bar-track"><div class="bar-fill bar-kf" id="barKF"></div></div>
+              <span id="wKF">—</span>
+            </div>
+            <div class="weight-bar-row">
+              <span>加权稳健中位数</span>
+              <div class="bar-track"><div class="bar-fill bar-wm" id="barWM"></div></div>
+              <span id="wWM">—</span>
+            </div>
+          </div>
+          <details class="algo-notes">
+            <summary>查看所参考的最新研究与算法说明</summary>
+            <ul>
+              <li><strong>Li et al. (2022, Columbia / Clue)</strong>：使用广义泊松（Generalized Poisson）对离散周期计数与过离散现象建模，并支持未到来时的在线条件概率更新。</li>
+              <li><strong>SkipTrack (2025, Apple Women's Health Study)</strong>：将“忘记打卡”视为隐变量，自动区分真实长周期与漏记合并周期。</li>
+              <li><strong>Huber 鲁棒卡尔曼滤波</strong>：追踪作息/年龄引起的周期缓慢漂移，同时抑制熬夜、生病、旅行等单次偶发离群值。</li>
+              <li><strong>欠离散精准校准</strong>：当个人周期方差远小于均值时自动平衡高斯核与广义泊松权重，使 80% 预测区间更贴合真实命中率。</li>
+            </ul>
+            <p class="disclaimer">提示：排卵期与易孕期估算基于黄体期约 14 天的典型规律，仅作生活安排参考，不能用于避孕或医学诊断。如出现持续异常延误或剧烈波动，请咨询专业医生。</p>
+          </details>
+        </article>
+      </section>
+
+      <!-- 记录列表 -->
+      <section class="panel">
+        <div class="panel-head">
+          <h2>历史记录管理</h2>
+          <button id="btnAddRow" class="btn btn-secondary btn-xs">+ 新增记录</button>
+        </div>
+        <div class="table-wrap">
+          <table class="records-table">
+            <thead>
+              <tr>
+                <th>开始日期</th>
+                <th>结束日期</th>
+                <th>经期天数</th>
+                <th>距上次周期</th>
+                <th>算法状态</th>
+                <th>备注</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="recordsBody">
+              <tr><td colspan="7" class="empty-cell">还没有记录，点击「今天进入生理期」或「补记历史日期」开始。</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 添加 / 编辑弹窗 -->
+  <dialog id="entryModal" class="modal">
+    <form id="entryForm" method="dialog" class="modal-card">
+      <div class="modal-head">
+        <h3 id="modalTitle">记录生理期</h3>
+        <button type="button" id="modalClose" class="icon-btn" aria-label="关闭">×</button>
+      </div>
+      <input type="hidden" id="editingId" />
+      <label class="field">
+        <span>开始日期 *</span>
+        <input type="date" id="fieldStart" required />
+      </label>
+      <label class="field">
+        <span>结束日期（可选，填了可精准估算经期长度）</span>
+        <input type="date" id="fieldEnd" />
+      </label>
+      <label class="field">
+        <span>备注（如熬夜、感冒、压力大、旅行等）</span>
+        <input type="text" id="fieldNote" maxlength="60" placeholder="可选" />
+      </label>
+      <div class="modal-actions">
+        <button type="button" id="modalCancel" class="btn btn-ghost">取消</button>
+        <button type="submit" class="btn btn-primary">保存记录</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="algorithm.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
