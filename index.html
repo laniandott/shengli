@@ -21,10 +21,11 @@
         <div class="brand-mark" aria-hidden="true"></div>
         <div>
           <h1>晴周期</h1>
-          <p class="subtitle">HBG 分层贝叶斯 · 本地离线预测 · 隐私不上传</p>
+          <p class="subtitle">HBG 分层贝叶斯 · 服务器持久化 · 多端自动同步</p>
         </div>
       </div>
       <div class="topbar-actions">
+        <span id="syncStatus" class="sync-badge" title="点击刷新服务器数据">连接中…</span>
         <button id="btnInstall" class="btn btn-secondary btn-xs" hidden>安装应用</button>
         <button id="btnDemo" class="btn btn-ghost" title="载入一组示例数据以便体验">加载示例</button>
         <button id="btnExport" class="btn btn-ghost">导出备份</button>
@@ -43,7 +44,7 @@
           <div class="status-pill" id="statusPill">准备开始记录</div>
           <div class="hero-main" id="heroMain">记下第一次开始日期</div>
           <p class="hero-desc" id="heroDesc">
-            基于贝叶斯分层先验、SkipTrack 漏记检测与鲁棒卡尔曼状态空间滤波，数据仅保存在你的浏览器本地。
+            基于贝叶斯分层先验、SkipTrack 漏记检测与鲁棒卡尔曼状态空间滤波，数据持久化保存在服务器，多设备自动同步。
           </p>
           <div class="hero-cta">
             <button id="btnMarkToday" class="btn btn-primary">今天进入生理期</button>
@@ -247,6 +248,24 @@
       <div class="modal-actions">
         <button type="button" id="modalCancel" class="btn btn-ghost">取消</button>
         <button type="submit" class="btn btn-primary">保存记录</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 口令验证弹窗（仅当服务器配置了 ACCESS_PASSWORD 时弹出） -->
+  <dialog id="authModal" class="modal">
+    <form id="authForm" class="modal-card">
+      <div class="modal-head">
+        <h3>输入访问口令</h3>
+      </div>
+      <p style="margin:0;font-size:13px;color:var(--text-muted);">服务器已开启隐私保护，请输入口令以同步你的生理期数据。</p>
+      <label class="field">
+        <span>访问口令</span>
+        <input type="password" id="fieldPassword" autocomplete="current-password" required />
+      </label>
+      <p id="authError" style="margin:0;font-size:12.5px;color:var(--rose-deep);display:none;"></p>
+      <div class="modal-actions">
+        <button type="submit" class="btn btn-primary">解锁并同步</button>
       </div>
     </form>
   </dialog>
